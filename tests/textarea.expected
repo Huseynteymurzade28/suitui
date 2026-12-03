@@ -28,3 +28,26 @@
 0:16 true
 Define f(x) abcd    return xx   !
 false true true
+[one] 0 3
+[one two
+three] 1 5
+[] 1 4
+[] 5 4
+one two
+three
+four
+one two
+three
+four
+[] 0 0
+[] 0 0
+four
+one two
+three
+four
+[] 0 1
+zne twofour
+one two
+three
+four
+false false one two
