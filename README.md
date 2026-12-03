@@ -48,7 +48,7 @@ make run EX=09
 | `19` | a seal watching the sunset, every cell is two pixels |
 | `20` | a ringed planet with a moon, drawn with braille dots |
 | `21` | seal fish market: live prices, trades and a sparkline per fish |
-| `22` | sealedit: edit a file with seal syntax colors, `make run EX=22` opens itself |
+| `22` | sealedit: edit a file with seal syntax colors, select, undo, find. `make run EX=22` opens itself |
 
 </details>
 
@@ -181,6 +181,14 @@ Ctrl+Z undoes and Ctrl+Y redoes. A word typed in one go, or a run of Backspaces,
 
 <p align="center">
   <img src="docs/undo.gif" alt="undo in sealedit" width="560">
+</p>
+
+Set `edit.query` and every match is lit up, `edit->next(1)` and `edit->next(-1)` select the next or previous one,
+going around the end of the text. `edit->found()` is `[which, how many]`. Case doesn't matter.
+In sealedit Ctrl+F opens the search, Enter and the arrows move between matches, Esc closes it, Ctrl+Q quits.
+
+<p align="center">
+  <img src="docs/find.gif" alt="finding in sealedit" width="560">
 </p>
 
 ## Mouse
