@@ -134,6 +134,7 @@ TextArea.mouse = define(self, key)
     self.col = TextArea.at(Utf8.split(self.lines[row]), x)
     self.want = self->x()
     if key == "click" then self.mark = [self.row, self.col]
+    self.kind = ""
     return true
 
 TextArea.vertical = define(self, step)
@@ -280,6 +281,31 @@ TextArea.erase = define(self, key)
             return false
     return true
 
+TextArea.state = define(self)
+    return { lines = TextArea.splice(self.lines, 0, 0, []), row = self.row, col = self.col }
+
+TextArea.GROUPS = " type space backspace delete "
+
+TextArea.remember = define(self, before, kind)
+    self.redos = []
+    if kind == self.kind and TextArea.GROUPS->index(" " + kind + " ") >= 0 then return null
+    self.kind = kind
+    self.undos->push(before)
+    if self.undos->len() > self.keep then self.undos->remove(0)
+
+TextArea.swap = define(self, from, to)
+    if from->len() == 0 then return false
+    to->push(self->state())
+    st = from->pop()
+    self.lines = st.lines
+    self.row = st.row
+    self.col = st.col
+    self.mark = null
+    self.kind = ""
+    self.modified = true
+    self.want = self->x()
+    return true
+
 TextArea.EDITS = " enter tab backspace delete space ctrl+x ctrl+v "
 
 TextArea.key = define(self, key)
@@ -288,11 +314,14 @@ TextArea.key = define(self, key)
     plain = TextArea.unshift(key)
     if TextArea.MOVES->index(" " + plain + " ") >= 0
         had = self->range() != null
+        self.kind = ""
         if plain == key
             self.mark = null
         else if self.mark == null
             self.mark = [self.row, self.col]
         return self->move(plain) or had
+    if key == "ctrl+z" then return self->swap(self.undos, self.redos)
+    if key == "ctrl+y" then return self->swap(self.redos, self.undos)
     last = self.lines->len() - 1
     if key == "ctrl+a"
         self.mark = [0, 0]
@@ -307,7 +336,11 @@ TextArea.key = define(self, key)
     if TextArea.EDITS->index(" " + key + " ") < 0 and Utf8.split(key)->len() != 1 then return false
     if key == "ctrl+x" and self->range() == null then return false
     if key == "ctrl+x" then TextArea.clip = self->selected()
+    before = self->state()
+    kind = key
+    if Utf8.split(key)->len() == 1 then kind = "type"
     cut = self->cut()
+    if cut then kind = "cut"
     if key == "backspace" or key == "delete"
         if not cut and not self->erase(key) then return false
     else if key == "ctrl+v"
@@ -321,6 +354,7 @@ TextArea.key = define(self, key)
         self->insert(" ")
     else if key != "ctrl+x"
         self->insert(key)
+    self->remember(before, kind)
     self.modified = true
     self.want = self->x()
     return true
@@ -342,6 +376,9 @@ TextArea.set = define(self, text)
     self.top = 0
     self.left = 0
     self.mark = null
+    self.undos = []
+    self.redos = []
+    self.kind = ""
     self.modified = false
 
 TextArea.text = define(self)
@@ -353,12 +390,13 @@ TextArea.text = define(self)
 
 TextArea.new = define(text)
     t = {
-        lines = [""], mark = null, row = 0, col = 0, want = 0, top = 0, left = 0, page = 1, tab = 4,
+        lines = [""], mark = null, undos = [], redos = [], kind = "", keep = 200, row = 0, col = 0, want = 0, top = 0, left = 0, page = 1, tab = 4,
         area = [0, 0, 0, 0], gutter = 0, numbers = true, modified = false, focused = true, paint = null,
         fg = "default", bg = null, linebg = "#2a2d35", selbg = "#44475a", numfg = "bright_black",
         draw = TextArea.draw, key = TextArea.key, mouse = TextArea.mouse, set = TextArea.set, text = TextArea.text,
         x = TextArea.x, scroll = TextArea.scroll, pen = TextArea.pen, vertical = TextArea.vertical, move = TextArea.move, erase = TextArea.erase,
         range = TextArea.range, selected = TextArea.selected, cut = TextArea.cut, insert = TextArea.insert,
+        state = TextArea.state, remember = TextArea.remember, swap = TextArea.swap,
     }
     t->set(text)
     return t
