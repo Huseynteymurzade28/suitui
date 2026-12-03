@@ -75,7 +75,7 @@ define $draw()
     if S.ticks > 0
         left = S.note
         fg = GREEN
-    bar(Tui.h - 1, left, "ctrl+s save   ctrl+q quit", fg)
+    bar(Tui.h - 1, left, "ctrl+z undo   ctrl+s save   ctrl+q quit", fg)
 
 load()
 Tui.init()
