@@ -176,6 +176,13 @@ Ctrl+X, Ctrl+C and Ctrl+V cut, copy and paste. `edit->selected()` is the selecte
   <img src="docs/select.gif" alt="selecting in sealedit" width="560">
 </p>
 
+Ctrl+Z undoes and Ctrl+Y redoes. A word typed in one go, or a run of Backspaces, comes back as one step.
+`edit.keep` is how many steps are remembered, 200 by default.
+
+<p align="center">
+  <img src="docs/undo.gif" alt="undo in sealedit" width="560">
+</p>
+
 ## Mouse
 
 ```
