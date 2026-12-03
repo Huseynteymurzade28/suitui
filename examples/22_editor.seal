@@ -1,0 +1,89 @@
+include "../tui"
+include "io"
+
+path = Args[0]
+if Args->len() > 1 then path = Args[1]
+$PATH = path
+
+$BAR = "#1e2027"
+$PINK = "#ff6188"
+$GREEN = "#a9dc76"
+$GREY = "#727072"
+
+$S = { note = "", ticks = 0 }
+
+$EDIT = TextArea.new("")
+EDIT.paint = Syntax.seal
+EDIT.fg = Syntax.THEME.text
+EDIT.bg = "#2d2a2e"
+EDIT.linebg = "#3a373b"
+EDIT.numfg = "#5b595c"
+
+define $load()
+    f = IO.open(PATH, "r")
+    if f == null then return null
+    EDIT->set(f->read())
+    f->close()
+    n = EDIT.lines->len()
+    if n > 1 and EDIT.lines[n - 1] == "" then EDIT.lines = TextArea.splice(EDIT.lines, n - 1, 1, [])
+
+define $save()
+    f = IO.open(PATH, "w")
+    if f == null
+        S.note = "can't write " + PATH
+        return null
+    f->write(EDIT->text() + "\n")
+    f->close()
+    EDIT.modified = false
+    S.note = "saved " + string(EDIT.lines->len()) + " lines"
+    S.ticks = 20
+
+define $bar(y, left, right, fg)
+    Tui.reset()
+    Tui.bg(BAR)
+    Tui.blank(0, y, Tui.w, 1)
+    Tui.move(1, y)
+    Tui.fg(fg)
+    Tui.write(left)
+    Tui.move(Tui.w - Tui.width(right) - 1, y)
+    Tui.fg(GREY)
+    Tui.write(right)
+    Tui.reset()
+
+define $draw()
+    name = PATH->split("/")
+    name = name[name->len() - 1]
+    Tui.reset()
+    Tui.bg(BAR)
+    Tui.blank(0, 0, Tui.w, 1)
+    Tui.move(1, 0)
+    Tui.fg(PINK)
+    Tui.attr("bold")
+    Tui.write("🦭 sealedit")
+    Tui.reset()
+    Tui.bg(BAR)
+    Tui.fg(Syntax.THEME.text)
+    Tui.write("  " + name)
+    if EDIT.modified
+        Tui.fg(PINK)
+        Tui.write(" ●")
+    EDIT->draw(0, 1, Tui.w, Tui.h - 2)
+    left = "ln " + string(EDIT.row + 1) + ", col " + string(EDIT->x() + 1)
+    fg = GREY
+    if S.ticks > 0
+        left = S.note
+        fg = GREEN
+    bar(Tui.h - 1, left, "ctrl+s save   ctrl+q quit", fg)
+
+load()
+Tui.init()
+Tui.track("click")
+while true
+    draw()
+    key = Tui.pollkey(100)
+    if key == "ctrl+q" then stop
+    if key == "ctrl+s" then save()
+    if S.ticks > 0 then S.ticks -= 1
+    if key != null then EDIT->key(key)
+Tui.track("off")
+Tui.quit()
