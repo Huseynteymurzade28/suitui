@@ -1,0 +1,30 @@
+.1.define.f(
+.2.....retur
+.3..........
+0:0 false
+.1.define.f(
+.2.....retur
+.3.....y....
+2:5 true
+.1.ne.f(x)..
+.2.return.xy
+.3..........
+1:12 true
+.1.(x).abcd.
+.2.rn.xy....
+.3..........
+0:16 true
+.1.efine.f(x
+.2....return
+.3..........
+0:1 true
+.1.x).abcd..
+.2.n.xx...!.
+............
+1:17 true
+.1.x).abcd..
+............
+............
+0:16 true
+Define f(x) abcd    return xx   !
+false true true

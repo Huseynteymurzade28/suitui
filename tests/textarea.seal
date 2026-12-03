@@ -1,0 +1,28 @@
+include "../tui"
+
+define $show(t, keys)
+    for k in keys
+        t->key(k)
+    t->draw(0, 0, Tui.w, Tui.h)
+    for y in Tui.h
+        out = ""
+        for x in Tui.w
+            ch = Tui.chars[y * Tui.w + x]
+            if ch == " " then ch = "."
+            out += ch
+        print(out)
+    print(string(t.row) + ":" + string(t.col), t.modified)
+    Tui.clear()
+
+Tui.resize(12, 3)
+
+t = TextArea.new("define f(x)\n    return x\n")
+show(t, [])
+show(t, ["down", "end", "enter", "y"])
+show(t, ["home", "backspace", "backspace"])
+show(t, ["up", "up", "end", "space", "a", "b", "c", "d"])
+show(t, ["ctrl+home", "delete", "D"])
+show(t, ["ctrl+end", "backspace", "backspace", "x", "tab", "!"])
+show(t, ["ctrl+home", "end", "delete"])
+print(t->text())
+print(t->key("f5"), t->key("left"), t->key("ctrl+home"))
