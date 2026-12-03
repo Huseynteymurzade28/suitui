@@ -1,0 +1,266 @@
+$TextArea = {}
+
+TextArea.at = define(chars, x)
+    i = 0
+    while i < chars->len() and Utf8.cell(chars[i]) <= x
+        x -= Utf8.cell(chars[i])
+        i += 1
+    return i
+
+TextArea.indent = define(chars, to)
+    i = 0
+    while i < to and chars[i] == " "
+        i += 1
+    return i
+
+TextArea.splice = define(items, at, gone, add)
+    out = []
+    for i in at
+        out->push(items[i])
+    for it in add
+        out->push(it)
+    i = at + gone
+    while i < items->len()
+        out->push(items[i])
+        i += 1
+    return out
+
+TextArea.x = define(self)
+    chars = Utf8.split(self.lines[self.row])
+    return Utf8.width(Utf8.slice(chars, 0, self.col))
+
+TextArea.scroll = define(self, w)
+    if self.row < self.top then self.top = self.row
+    if self.row >= self.top + self.page then self.top = self.row - self.page + 1
+    x = self->x()
+    if x < self.left then self.left = x
+    if x >= self.left + w then self.left = x - w + 1
+
+TextArea.pen = define(self, fg, bg, cursor)
+    Tui.reset()
+    Tui.fg(fg)
+    if bg != null then Tui.bg(bg)
+    if cursor then Tui.attr("reverse")
+
+TextArea.draw = define(self, x, y, w, h)
+    n = self.lines->len()
+    g = 0
+    if self.numbers then g = string(n)->len() + 2
+    if w <= g or h < 1 then return null
+    self.area = [x, y, w, h]
+    self.gutter = g
+    self.page = h
+    w -= g
+    self->scroll(w)
+    for i in h
+        row = self.top + i
+        bg = self.bg
+        if row == self.row and self.focused then bg = self.linebg
+        Tui.move(x, y + i)
+        if g > 0
+            Tui.reset()
+            Tui.fg(self.numfg)
+            if row == self.row then Tui.fg(self.fg)
+            num = ""
+            if row < n then num = string(row + 1)
+            Tui.write(Tui.repeat(" ", g - 1 - num->len()) + num + " ")
+        if row >= n
+            self->pen(self.fg, self.bg, false)
+            Tui.write(Tui.repeat(" ", w))
+            skip
+        chars = Utf8.split(self.lines[row])
+        colors = null
+        if self.paint != null then colors = self->paint(row, chars)
+        col = 0
+        c = 0
+        last = ""
+        while c < chars->len() and col < self.left
+            col += Utf8.cell(chars[c])
+            c += 1
+        Tui.write(Tui.repeat(" ", col - self.left))
+        col -= self.left
+        while c <= chars->len()
+            ch = " "
+            if c < chars->len() then ch = chars[c]
+            cell = Utf8.cell(ch)
+            if col + cell > w then stop
+            fg = self.fg
+            if colors != null and c < colors->len() then fg = colors[c]
+            cursor = row == self.row and c == self.col and self.focused
+            if cursor or fg != last
+                self->pen(fg, bg, cursor)
+                last = fg
+                if cursor then last = ""
+            Tui.write(ch)
+            col += cell
+            c += 1
+        self->pen(self.fg, bg, false)
+        Tui.write(Tui.repeat(" ", w - col))
+    Tui.reset()
+
+TextArea.mouse = define(self, key)
+    a = self.area
+    last = self.lines->len() - 1
+    if key == "wheelup" or key == "wheeldown"
+        top = self.top - 3
+        if key == "wheeldown" then top = self.top + 3
+        if top > last - self.page + 1 then top = last - self.page + 1
+        if top < 0 then top = 0
+        if top == self.top then return false
+        self.top = top
+        if self.row < top then self.row = top
+        if self.row >= top + self.page then self.row = top + self.page - 1
+        chars = Utf8.split(self.lines[self.row])
+        self.col = TextArea.at(chars, self.want)
+        return true
+    if key != "click" and key != "drag" then return false
+    row = self.top + Key.mouse.y - a[1]
+    if row > last then row = last
+    if row < 0 then row = 0
+    x = Key.mouse.x - a[0] - self.gutter + self.left
+    if x < 0 then x = 0
+    self.row = row
+    self.col = TextArea.at(Utf8.split(self.lines[row]), x)
+    self.want = self->x()
+    return true
+
+TextArea.vertical = define(self, step)
+    row = self.row + step
+    last = self.lines->len() - 1
+    if row > last then row = last
+    if row < 0 then row = 0
+    if row == self.row then return false
+    self.row = row
+    self.col = TextArea.at(Utf8.split(self.lines[row]), self.want)
+    return true
+
+TextArea.put = define(self, text)
+    chars = Utf8.split(self.lines[self.row])
+    self.lines[self.row] = Utf8.slice(chars, 0, self.col) + text + Utf8.slice(chars, self.col, chars->len())
+    self.col += Utf8.split(text)->len()
+
+TextArea.key = define(self, key)
+    if key == null then return false
+    if Key.ismouse(key) then return self->mouse(key)
+    if key == "up" then return self->vertical(-1)
+    if key == "down" then return self->vertical(1)
+    if key == "pgup" then return self->vertical(-self.page)
+    if key == "pgdown" then return self->vertical(self.page)
+    lines = self.lines
+    row = self.row
+    col = self.col
+    chars = Utf8.split(lines[row])
+    n = chars->len()
+    last = lines->len() - 1
+    edit = true
+    if key == "left"
+        edit = false
+        if col > 0
+            col -= 1
+        else if row > 0
+            row -= 1
+            col = Utf8.split(lines[row])->len()
+    else if key == "right"
+        edit = false
+        if col < n
+            col += 1
+        else if row < last
+            row += 1
+            col = 0
+    else if key == "home"
+        edit = false
+        col = TextArea.indent(chars, n)
+        if col == self.col then col = 0
+    else if key == "end"
+        edit = false
+        col = n
+    else if key == "ctrl+home"
+        edit = false
+        row = 0
+        col = 0
+    else if key == "ctrl+end"
+        edit = false
+        row = last
+        col = Utf8.split(lines[row])->len()
+    else if key == "ctrl+left"
+        edit = false
+        col = TextInput.word(chars, col, -1)
+    else if key == "ctrl+right"
+        edit = false
+        col = TextInput.word(chars, col, 1)
+    else if key == "enter"
+        lead = Tui.repeat(" ", TextArea.indent(chars, col))
+        self.lines = TextArea.splice(lines, row, 1, [Utf8.slice(chars, 0, col), lead + Utf8.slice(chars, col, n)])
+        row += 1
+        col = lead->len()
+    else if key == "backspace"
+        if col > 0
+            from = col - 1
+            if TextArea.indent(chars, col) == col
+                from = (col - 1) / self.tab * self.tab
+            lines[row] = Utf8.slice(chars, 0, from) + Utf8.slice(chars, col, n)
+            col = from
+        else if row > 0
+            col = Utf8.split(lines[row - 1])->len()
+            self.lines = TextArea.splice(lines, row - 1, 2, [lines[row - 1] + lines[row]])
+            row -= 1
+        else
+            return false
+    else if key == "delete"
+        if col < n
+            lines[row] = Utf8.slice(chars, 0, col) + Utf8.slice(chars, col + 1, n)
+        else if row < last
+            self.lines = TextArea.splice(lines, row, 2, [lines[row] + lines[row + 1]])
+        else
+            return false
+    else if key == "tab"
+        x = Utf8.width(Utf8.slice(chars, 0, col))
+        self->put(Tui.repeat(" ", self.tab - x % self.tab))
+        col = self.col
+    else
+        if key == "space" then key = " "
+        if Utf8.split(key)->len() != 1 then return false
+        self->put(key)
+        col = self.col
+    moved = edit or row != self.row or col != self.col
+    if edit then self.modified = true
+    self.row = row
+    self.col = col
+    self.want = self->x()
+    return moved
+
+TextArea.set = define(self, text)
+    lines = []
+    for line in Tui.lines(text)
+        out = ""
+        for b in line
+            if b == "\t"
+                out += Tui.repeat(" ", self.tab)
+            else if b != "\r"
+                out += b
+        lines->push(out)
+    self.lines = lines
+    self.row = 0
+    self.col = 0
+    self.want = 0
+    self.top = 0
+    self.left = 0
+    self.modified = false
+
+TextArea.text = define(self)
+    out = ""
+    for i in self.lines->len()
+        if i > 0 then out += "\n"
+        out += self.lines[i]
+    return out
+
+TextArea.new = define(text)
+    t = {
+        lines = [""], row = 0, col = 0, want = 0, top = 0, left = 0, page = 1, tab = 4,
+        area = [0, 0, 0, 0], gutter = 0, numbers = true, modified = false, focused = true, paint = null,
+        fg = "default", bg = null, linebg = "#2a2d35", numfg = "bright_black",
+        draw = TextArea.draw, key = TextArea.key, mouse = TextArea.mouse, set = TextArea.set, text = TextArea.text,
+        x = TextArea.x, scroll = TextArea.scroll, pen = TextArea.pen, vertical = TextArea.vertical, put = TextArea.put,
+    }
+    t->set(text)
+    return t

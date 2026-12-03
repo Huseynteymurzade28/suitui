@@ -7,6 +7,7 @@ include "layout"
 include "pixels"
 include "dots"
 include "chart"
+include "edit"
 
 $Tui = { version = "0.0.2" }
 
