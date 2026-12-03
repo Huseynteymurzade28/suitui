@@ -69,6 +69,8 @@ define $draw()
         Tui.write(" ●")
     EDIT->draw(0, 1, Tui.w, Tui.h - 2)
     left = "ln " + string(EDIT.row + 1) + ", col " + string(EDIT->x() + 1)
+    picked = Utf8.split(EDIT->selected())->len()
+    if picked > 0 then left += "   " + string(picked) + " selected"
     fg = GREY
     if S.ticks > 0
         left = S.note
@@ -84,6 +86,9 @@ while true
     if key == "ctrl+q" then stop
     if key == "ctrl+s" then save()
     if S.ticks > 0 then S.ticks -= 1
+    if key == "ctrl+c" or key == "ctrl+x"
+        S.note = "copied " + string(Utf8.split(EDIT->selected())->len()) + " chars"
+        if EDIT->range() != null then S.ticks = 15
     if key != null then EDIT->key(key)
 Tui.track("off")
 Tui.quit()
