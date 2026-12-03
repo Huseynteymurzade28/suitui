@@ -10,7 +10,10 @@ $PINK = "#ff6188"
 $GREEN = "#a9dc76"
 $GREY = "#727072"
 
-$S = { note = "", ticks = 0 }
+$S = { note = "", ticks = 0, finding = false, from = [0, 0] }
+
+$FIND = TextInput.new("find")
+FIND.bg = "#2d2a2e"
 
 $EDIT = TextArea.new("")
 EDIT.paint = Syntax.seal
@@ -75,7 +78,46 @@ define $draw()
     if S.ticks > 0
         left = S.note
         fg = GREEN
-    bar(Tui.h - 1, left, "ctrl+z undo   ctrl+s save   ctrl+q quit", fg)
+    if S.finding then return findbar()
+    bar(Tui.h - 1, left, "ctrl+f find   ctrl+z undo   ctrl+s save", fg)
+
+define $findbar()
+    f = EDIT->found()
+    right = string(f[0]) + " of " + string(f[1]) + "   ↑↓ next   esc close"
+    if f[1] == 0 then right = "no match   esc close"
+    if FIND.text == "" then right = "esc close"
+    bar(Tui.h - 1, "", right, GREY)
+    Tui.move(1, Tui.h - 1)
+    Tui.bg(BAR)
+    Tui.fg(PINK)
+    Tui.attr("bold")
+    Tui.write("find ")
+    Tui.reset()
+    FIND.fg = Syntax.THEME.text
+    if f[1] == 0 and FIND.text != "" then FIND.fg = PINK
+    FIND->draw(7, Tui.h - 1, 24, 1)
+
+define $find(key)
+    if key == "esc"
+        S.finding = false
+        EDIT.focused = true
+        EDIT.query = ""
+    else if key == "enter" or key == "down"
+        EDIT->next(1)
+    else if key == "up"
+        EDIT->next(-1)
+    else if FIND->key(key) and FIND.text != EDIT.query
+        EDIT.query = FIND.text
+        EDIT.row = S.from[0]
+        EDIT.col = S.from[1]
+        EDIT.mark = null
+        EDIT->next(1)
+
+define $start()
+    S.finding = true
+    S.from = [EDIT.row, EDIT.col]
+    EDIT.focused = false
+    FIND->set(EDIT.query)
 
 load()
 Tui.init()
@@ -84,11 +126,16 @@ while true
     draw()
     key = Tui.pollkey(100)
     if key == "ctrl+q" then stop
-    if key == "ctrl+s" then save()
     if S.ticks > 0 then S.ticks -= 1
+    if key == null then skip
+    if S.finding
+        find(key)
+        skip
+    if key == "ctrl+f" then start()
+    if key == "ctrl+s" then save()
     if key == "ctrl+c" or key == "ctrl+x"
         S.note = "copied " + string(Utf8.split(EDIT->selected())->len()) + " chars"
         if EDIT->range() != null then S.ticks = 15
-    if key != null then EDIT->key(key)
+    EDIT->key(key)
 Tui.track("off")
 Tui.quit()
