@@ -1,0 +1,23 @@
+include "../tui"
+
+$T = Syntax.THEME
+$NAMES = [[T.text, "."], [T.keyword, "k"], [T.string, "s"], [T.number, "n"], [T.comment, "#"], [T.global, "$"], [T.type, "T"], [T.call, "f"], [T.bracket, "b"], [T.op, "k"]]
+
+define $code(c)
+    for p in NAMES
+        if p[0] == c then return p[1]
+    return "?"
+
+define $show(line)
+    chars = Utf8.split(line)
+    out = ""
+    for c in Syntax.seal(null, 0, chars)
+        out += code(c)
+    print(line)
+    print(out)
+
+show("define $seal(name) // hi")
+show("if x >= 10 then return \"a \\\" b\"")
+show("Tui.write('ç日' + 0x1F)")
+show("t->key(k) /* note */ and not")
+show("s = \"open")

@@ -37,6 +37,7 @@ test: all
 	$(SEAL) tests/table.seal | diff -u tests/table.expected -
 	$(SEAL) tests/sort.seal | diff -u tests/sort.expected -
 	$(SEAL) tests/textarea.seal | diff -u tests/textarea.expected -
+	$(SEAL) tests/syntax.seal | diff -u tests/syntax.expected -
 	@echo ok
 
 clean:
