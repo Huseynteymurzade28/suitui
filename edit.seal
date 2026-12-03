@@ -79,6 +79,12 @@ TextArea.draw = define(self, x, y, w, h)
             to = chars->len() + 1
             if row == r[0][0] then from = r[0][1]
             if row == r[1][0] then to = r[1][1]
+        lit = []
+        for h in self->hits(chars)
+            for k in Utf8.split(self.query)->len()
+                lit->push(h + k)
+        lit->push(-1)
+        l = 0
         col = 0
         c = 0
         last = ""
@@ -96,6 +102,9 @@ TextArea.draw = define(self, x, y, w, h)
             fg = self.fg
             if colors != null and c < colors->len() then fg = colors[c]
             cellbg = bg
+            while lit[l] >= 0 and lit[l] < c
+                l += 1
+            if lit[l] == c then cellbg = self.findbg
             if c >= from and c < to then cellbg = self.selbg
             cursor = row == self.row and c == self.col and self.focused
             if cursor or fg + string(cellbg) != last
@@ -306,6 +315,56 @@ TextArea.swap = define(self, from, to)
     self.want = self->x()
     return true
 
+TextArea.hits = define(self, chars)
+    out = []
+    q = self.query->lower()
+    n = Utf8.split(q)->len()
+    if n == 0 then return out
+    low = Utf8.split(Utf8.slice(chars, 0, chars->len())->lower())
+    c = 0
+    while c + n <= low->len()
+        if Utf8.slice(low, c, c + n) == q
+            out->push(c)
+            c += n
+        else
+            c += 1
+    return out
+
+TextArea.next = define(self, step)
+    n = Utf8.split(self.query)->len()
+    total = self.lines->len()
+    if n == 0 then return false
+    start = self.col
+    r = self->range()
+    if step < 0 and r != null then start = r[0][1]
+    for i in total + 1
+        row = ((self.row + step * i) % total + total) % total
+        hits = self->hits(Utf8.split(self.lines[row]))
+        for k in hits->len()
+            h = hits[k]
+            if step < 0 then h = hits[hits->len() - 1 - k]
+            ok = i > 0
+            if step > 0 and h >= start then ok = true
+            if step < 0 and h < start then ok = true
+            if ok
+                self.mark = [row, h]
+                self.row = row
+                self.col = h + n
+                self.want = self->x()
+                self.kind = ""
+                return true
+    return false
+
+TextArea.found = define(self)
+    total = 0
+    at = 0
+    r = self->range()
+    for row in self.lines->len()
+        for h in self->hits(Utf8.split(self.lines[row]))
+            total += 1
+            if r != null and (row < r[0][0] or (row == r[0][0] and h <= r[0][1])) then at = total
+    return [at, total]
+
 TextArea.EDITS = " enter tab backspace delete space ctrl+x ctrl+v "
 
 TextArea.key = define(self, key)
@@ -390,12 +449,13 @@ TextArea.text = define(self)
 
 TextArea.new = define(text)
     t = {
-        lines = [""], mark = null, undos = [], redos = [], kind = "", keep = 200, row = 0, col = 0, want = 0, top = 0, left = 0, page = 1, tab = 4,
+        lines = [""], query = "", mark = null, undos = [], redos = [], kind = "", keep = 200, row = 0, col = 0, want = 0, top = 0, left = 0, page = 1, tab = 4,
         area = [0, 0, 0, 0], gutter = 0, numbers = true, modified = false, focused = true, paint = null,
-        fg = "default", bg = null, linebg = "#2a2d35", selbg = "#44475a", numfg = "bright_black",
+        fg = "default", bg = null, linebg = "#2a2d35", selbg = "#44475a", findbg = "#5a4a20", numfg = "bright_black",
         draw = TextArea.draw, key = TextArea.key, mouse = TextArea.mouse, set = TextArea.set, text = TextArea.text,
         x = TextArea.x, scroll = TextArea.scroll, pen = TextArea.pen, vertical = TextArea.vertical, move = TextArea.move, erase = TextArea.erase,
         range = TextArea.range, selected = TextArea.selected, cut = TextArea.cut, insert = TextArea.insert,
+        hits = TextArea.hits, next = TextArea.next, found = TextArea.found,
         state = TextArea.state, remember = TextArea.remember, swap = TextArea.swap,
     }
     t->set(text)
