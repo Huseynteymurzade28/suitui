@@ -169,6 +169,13 @@ Enter keeps the indent, Tab and Backspace go a tab stop at a time, Home jumps to
   <img src="docs/editor.gif" alt="sealedit example" width="560">
 </p>
 
+Shift with any move key, or dragging the mouse, selects. Ctrl+A selects everything,
+Ctrl+X, Ctrl+C and Ctrl+V cut, copy and paste. `edit->selected()` is the selected text.
+
+<p align="center">
+  <img src="docs/select.gif" alt="selecting in sealedit" width="560">
+</p>
+
 ## Mouse
 
 ```
