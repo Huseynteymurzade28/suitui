@@ -61,3 +61,13 @@ seal pup || 0 9 4 1
 seal| 0 4 0 5
 seal pupz| 0 9 3 0
 false
+[0, 7]
+true [Seal] 0 4 1/4
+true [seal] 0 9 2/4
+true [seal] 2 4 3/4
+true [SEAL] 2 11 4/4
+true [Seal] 0 4 1/4
+true [SEAL] 2 11 4/4
+true [seal] 2 4 3/4
+false [seal] 2 4 0/0
+            ^   
