@@ -44,3 +44,23 @@ print(t->text())
 sel(t, ["ctrl+v", "ctrl+home", "shift+right", "z"])
 print(t->text())
 print(t->key("ctrl+c"), t->key("ctrl+x"), TextArea.clip)
+
+define $undo(t, keys)
+    for k in keys
+        t->key(k)
+    out = ""
+    for line in t.lines
+        out += line + "|"
+    print(out, t.row, t.col, t.undos->len(), t.redos->len())
+
+t = TextArea.new("seal")
+undo(t, ["end", "space", "p", "u", "p", "space", "o", "k"])
+undo(t, ["ctrl+z"])
+undo(t, ["ctrl+z"])
+undo(t, ["ctrl+y"])
+undo(t, ["enter", "x", "backspace", "backspace"])
+undo(t, ["ctrl+z", "ctrl+z"])
+undo(t, ["ctrl+home", "shift+end", "ctrl+x", "ctrl+z"])
+undo(t, ["ctrl+z", "ctrl+z", "ctrl+z", "ctrl+z"])
+undo(t, ["ctrl+y", "ctrl+y", "z", "ctrl+y"])
+print(t->key("ctrl+y"))
