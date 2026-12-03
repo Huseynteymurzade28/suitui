@@ -48,6 +48,7 @@ make run EX=09
 | `19` | a seal watching the sunset, every cell is two pixels |
 | `20` | a ringed planet with a moon, drawn with braille dots |
 | `21` | seal fish market: live prices, trades and a sparkline per fish |
+| `22` | sealedit: edit a file with seal syntax colors, `make run EX=22` opens itself |
 
 </details>
 
@@ -150,6 +151,22 @@ Ctrl+U clears everything before the cursor. `key` returns true when the text or 
 
 <p align="center">
   <img src="docs/finder.gif" alt="seal finder example" width="560">
+</p>
+
+For more than one line there is `TextArea`, with a line number gutter and a paint hook that colors each line.
+`Syntax.seal` is one for Seal code.
+
+```
+edit = TextArea.new("define $hello()\n    print(\"hi\")")
+edit.paint = Syntax.seal
+edit->draw(0, 0, Tui.w, Tui.h)
+```
+
+Enter keeps the indent, Tab and Backspace go a tab stop at a time, Home jumps to the first word of the line.
+`edit->text()` gives the text back, `edit.modified` says whether it changed.
+
+<p align="center">
+  <img src="docs/editor.gif" alt="sealedit example" width="560">
 </p>
 
 ## Mouse
