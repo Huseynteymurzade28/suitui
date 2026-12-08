@@ -5,23 +5,38 @@ path = Args[0]
 if Args->len() > 1 then path = Args[1]
 $PATH = path
 
-$BAR = "#1e2027"
-$PINK = "#ff6188"
-$GREEN = "#a9dc76"
-$GREY = "#727072"
+define $theme(text, keyword, string, number, comment, global, type, call, bracket, ui)
+    return {
+        text = text, keyword = keyword, string = string, number = number, comment = comment,
+        global = global, type = type, call = call, bracket = bracket, op = keyword,
+        bg = ui[0], line = ui[1], num = ui[2], bar = ui[3], panel = ui[4], sel = ui[5], shade = ui[6],
+        accent = ui[7], ok = ui[8], dim = ui[9],
+    }
 
-$S = { finding = false, from = [0, 0], quit = false }
+$THEMES = {
+    harbor = theme("#fcfcfa", "#ff6188", "#ffd866", "#ab9df2", "#727072", "#78dce8", "#a9dc76", "#fc9867", "#939293",
+        ["#2d2a2e", "#3a373b", "#5b595c", "#1e2027", "#221f22", "#45414a", "#4a474b", "#ff6188", "#a9dc76", "#727072"]),
+    kelp = theme("#d8e9e0", "#5fd7a7", "#e6c07b", "#f4a261", "#5c7a6e", "#7fdbca", "#b5e655", "#8bd5ca", "#6f8f84",
+        ["#0f2620", "#173a31", "#3d5c52", "#0a1b17", "#0a1b17", "#21503f", "#2c4a40", "#5fd7a7", "#b5e655", "#5c7a6e"]),
+    ice = theme("#2b3a4a", "#0077b6", "#b5651d", "#9b5de5", "#9aa5b1", "#0096c7", "#2a9d8f", "#d1495b", "#6c7a89",
+        ["#f4f8fb", "#e3edf5", "#a9b8c6", "#dce7f0", "#ffffff", "#cfe2f3", "#c3ced8", "#0077b6", "#2a9d8f", "#7d8b99"]),
+    dusk = theme("#f2e9e4", "#ff7b9c", "#ffc46b", "#c792ea", "#6d5a7b", "#82aaff", "#c3e88d", "#f78c6c", "#9a86a8",
+        ["#241b2f", "#33263f", "#5a4a68", "#1a1323", "#1a1323", "#46355a", "#4a3c58", "#ff9e64", "#c3e88d", "#7d6a8b"]),
+}
+$KEYS = ["text", "keyword", "string", "number", "comment", "global", "type", "call", "bracket", "op",
+    "bg", "line", "num", "bar", "panel", "sel", "shade", "accent", "ok", "dim"]
+$T = theme("", "", "", "", "", "", "", "", "", ["", "", "", "", "", "", "", "", "", ""])
+for k in KEYS
+    T[k] = Color.rgb(THEMES.harbor[k])
+$GOAL = { theme = THEMES.harbor }
+
+$S = { finding = false, from = [0, 0], quit = false, fading = false }
 $TOASTS = Toasts.new()
 
 $FIND = TextInput.new("find")
-FIND.bg = "#2d2a2e"
 
 $EDIT = TextArea.new("")
 EDIT.paint = Syntax.seal
-EDIT.fg = Syntax.THEME.text
-EDIT.bg = "#2d2a2e"
-EDIT.linebg = "#3a373b"
-EDIT.numfg = "#5b595c"
 
 define $load()
     f = IO.open(PATH, "r")
@@ -33,40 +48,64 @@ define $load()
 
 define $save()
     f = IO.open(PATH, "w")
-    if f == null then return TOASTS->push("can't write " + PATH, PINK)
+    if f == null then return TOASTS->push("can't write " + PATH, T.accent)
     f->write(EDIT->text() + "\n")
     f->close()
     EDIT.modified = false
-    TOASTS->push("saved " + string(EDIT.lines->len()) + " lines", GREEN)
+    TOASTS->push("saved " + string(EDIT.lines->len()) + " lines", T.ok)
 
 define $bar(y, left, right, fg)
     Tui.reset()
-    Tui.bg(BAR)
+    Tui.bg(T.bar)
     Tui.blank(0, y, Tui.w, 1)
     Tui.move(1, y)
     Tui.fg(fg)
     Tui.write(left)
     Tui.move(Tui.w - Tui.width(right) - 1, y)
-    Tui.fg(GREY)
+    Tui.fg(T.dim)
     Tui.write(right)
     Tui.reset()
 
+define $fade()
+    moving = false
+    for k in KEYS
+        c = Color.toward(T[k], GOAL.theme[k], 3)
+        if c[0] != T[k][0] or c[1] != T[k][1] or c[2] != T[k][2] then moving = true
+        T[k] = c
+    for k in ["text", "keyword", "string", "number", "comment", "global", "type", "call", "bracket", "op"]
+        Syntax.THEME[k] = T[k]
+    EDIT.fg = T.text
+    EDIT.bg = T.bg
+    EDIT.linebg = T.line
+    EDIT.numfg = T.num
+    EDIT.selbg = T.sel
+    FIND.bg = T.bg
+    PAL.fg = T.text
+    PAL.bg = T.panel
+    PAL.selbg = T.sel
+    PAL.dim = T.dim
+    PAL.accent = T.accent
+    TOASTS.fg = T.text
+    TOASTS.bg = T.panel
+    return moving
+
 define $draw()
+    S.fading = fade()
     name = PATH->split("/")
     name = name[name->len() - 1]
     Tui.reset()
-    Tui.bg(BAR)
+    Tui.bg(T.bar)
     Tui.blank(0, 0, Tui.w, 1)
     Tui.move(1, 0)
-    Tui.fg(PINK)
+    Tui.fg(T.accent)
     Tui.attr("bold")
     Tui.write("🦭 sealedit")
     Tui.reset()
-    Tui.bg(BAR)
+    Tui.bg(T.bar)
     Tui.fg(Syntax.THEME.text)
     Tui.write("  " + name)
     if EDIT.modified
-        Tui.fg(PINK)
+        Tui.fg(T.accent)
         Tui.write(" ●")
     EDIT->draw(0, 1, Tui.w, Tui.h - 2)
     left = "ln " + string(EDIT.row + 1) + ", col " + string(EDIT->x() + 1)
@@ -75,9 +114,9 @@ define $draw()
     if S.finding
         findbar()
     else
-        bar(Tui.h - 1, left, "ctrl+p commands   ctrl+f find   ctrl+s save", GREY)
+        bar(Tui.h - 1, left, "ctrl+p commands   ctrl+f find   ctrl+s save", T.dim)
     if PAL.open
-        Tui.shade("#4a474b")
+        Tui.shade(T.shade)
         w = Tui.w - 4
         if w > 56 then w = 56
         PAL->draw((Tui.w - w) / 2, 2, w, Tui.h - 4)
@@ -88,15 +127,15 @@ define $findbar()
     right = string(f[0]) + " of " + string(f[1]) + "   ↑↓ next   esc close"
     if f[1] == 0 then right = "no match   esc close"
     if FIND.text == "" then right = "esc close"
-    bar(Tui.h - 1, "", right, GREY)
+    bar(Tui.h - 1, "", right, T.dim)
     Tui.move(1, Tui.h - 1)
-    Tui.bg(BAR)
-    Tui.fg(PINK)
+    Tui.bg(T.bar)
+    Tui.fg(T.accent)
     Tui.attr("bold")
     Tui.write("find ")
     Tui.reset()
     FIND.fg = Syntax.THEME.text
-    if f[1] == 0 and FIND.text != "" then FIND.fg = PINK
+    if f[1] == 0 and FIND.text != "" then FIND.fg = T.accent
     FIND->draw(7, Tui.h - 1, 24, 1)
 
 define $find(key)
@@ -125,10 +164,10 @@ define $press(key)
     EDIT->key(key)
 
 define $undo()
-    if not EDIT->key("ctrl+z") then TOASTS->push("nothing to undo", GREY)
+    if not EDIT->key("ctrl+z") then TOASTS->push("nothing to undo", T.dim)
 
 define $redo()
-    if not EDIT->key("ctrl+y") then TOASTS->push("nothing to redo", GREY)
+    if not EDIT->key("ctrl+y") then TOASTS->push("nothing to redo", T.dim)
 
 define $all()
     press("ctrl+a")
@@ -141,18 +180,34 @@ define $bottom()
 
 define $copy()
     n = Utf8.split(EDIT->selected())->len()
-    if n == 0 then return TOASTS->push("nothing selected", GREY)
-    TOASTS->push("copied " + string(n) + " chars", GREEN)
+    if n == 0 then return TOASTS->push("nothing selected", T.dim)
+    TOASTS->push("copied " + string(n) + " chars", T.ok)
 
 define $copyline()
     TextArea.clip = EDIT.lines[EDIT.row] + "\n"
-    TOASTS->push("copied line " + string(EDIT.row + 1), GREEN)
+    TOASTS->push("copied line " + string(EDIT.row + 1), T.ok)
 
 define $numbers()
     EDIT.numbers = not EDIT.numbers
 
 define $quit()
     S.quit = true
+
+define $pick(name)
+    GOAL.theme = THEMES[name]
+    TOASTS->push("theme " + name, Color.rgb(GOAL.theme.accent))
+
+define $harbor()
+    pick("harbor")
+
+define $kelp()
+    pick("kelp")
+
+define $ice()
+    pick("ice")
+
+define $dusk()
+    pick("dusk")
 
 define $command(name, keys, run)
     return { name = name, keys = keys, run = run }
@@ -167,6 +222,10 @@ $PAL = Palette.new([
     command("go to top", "ctrl+home", top),
     command("go to end", "ctrl+end", bottom),
     command("toggle line numbers", "", numbers),
+    command("theme: harbor", "", harbor),
+    command("theme: kelp", "", kelp),
+    command("theme: ice", "", ice),
+    command("theme: dusk", "", dusk),
     command("quit", "ctrl+q", quit),
 ])
 
@@ -182,7 +241,7 @@ Tui.track("click")
 while not S.quit
     draw()
     wait = 100
-    if PAL.open or TOASTS->busy() then wait = 33
+    if PAL.open or TOASTS->busy() or S.fading then wait = 33
     key = Tui.pollkey(wait)
     if key == "ctrl+q" then stop
     if key == null then skip
