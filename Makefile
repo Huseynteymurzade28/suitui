@@ -39,6 +39,7 @@ test: all
 	$(SEAL) tests/textarea.seal | diff -u tests/textarea.expected -
 	$(SEAL) tests/syntax.seal | diff -u tests/syntax.expected -
 	$(SEAL) tests/palette.seal | diff -u tests/palette.expected -
+	$(SEAL) tests/color.seal | diff -u tests/color.expected -
 	@echo ok
 
 clean:

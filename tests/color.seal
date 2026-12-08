@@ -1,0 +1,9 @@
+include "../tui"
+
+print(Color.rgb("#ff8000"), Color.rgb([1, 2, 3]))
+c = "#000000"
+for i in 8
+    c = Color.toward(c, "#ff1003", 3)
+    print(c)
+print(Color.toward([200, 10, 0], [0, 10, 255], 2))
+print(Color.sgr(Color.toward("#102030", "#102030", 4), 30))
