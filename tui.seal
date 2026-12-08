@@ -9,6 +9,7 @@ include "dots"
 include "chart"
 include "edit"
 include "syntax"
+include "palette"
 
 $Tui = { version = "0.0.2" }
 

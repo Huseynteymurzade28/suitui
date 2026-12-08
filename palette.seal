@@ -1,0 +1,33 @@
+$Fuzzy = {}
+
+Fuzzy.SEPS = " :-_/."
+
+Fuzzy.match = define(query, text)
+    q = Utf8.split(query->lower())
+    t = Utf8.split(text->lower())
+    at = []
+    for i in t->len()
+        if at->len() < q->len() and t[i] == q[at->len()] then at->push(i)
+    if at->len() < q->len() then return null
+    return at
+
+Fuzzy.score = define(at, text)
+    chars = Utf8.split(text)
+    s = 0
+    for i in at->len()
+        p = at[i]
+        if p == 0 or Fuzzy.SEPS->index(chars[p - 1]) >= 0 then s += 8
+        if i > 0 and at[i - 1] == p - 1 then s += 8
+    if at->len() == 0 then return 0
+    s -= at[0]
+    return s - chars->len() / 4
+
+Fuzzy.rank = define(m)
+    return -m.score
+
+Fuzzy.filter = define(query, texts)
+    out = []
+    for i in texts->len()
+        at = Fuzzy.match(query, texts[i])
+        if at != null then out->push({ index = i, at = at, score = Fuzzy.score(at, texts[i]) })
+    return Tui.sort(out, Fuzzy.rank)
