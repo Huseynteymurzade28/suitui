@@ -12,3 +12,32 @@ show("cubic", Ease.cubic)
 show("back", Ease.back)
 show("elastic", Ease.elastic)
 show("bounce", Ease.bounce)
+
+define $r(v)
+    return string(integer(Math.round(v * 10)))
+
+t = Tween.new(0, 20, 4, Ease.linear)
+out = "tween"
+while not t->done()
+    out += " " + r(t->step())
+print(out, r(t->step()))
+t->go(0)
+t.ease = Ease.quad
+out = "back"
+for i in 2
+    out += " " + r(t->step())
+t->go(40)
+for i in 4
+    out += " " + r(t->step())
+print(out, t->done())
+
+s = Spring.new(0, 0.2, 0.7)
+s.target = 10
+out = "spring"
+n = 0
+while not s->done()
+    out += " " + r(s.value)
+    s->step()
+    n += 1
+print(out)
+print(n, r(s.value), s->done())
