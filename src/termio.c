@@ -7,6 +7,7 @@
 #include <termios.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
 #include "seal.h"
 
 static struct termios orig;
@@ -236,6 +237,31 @@ static void termio_text(seal_state *S)
     seal_pushlstring(S, buf, n);
 }
 
+static void termio_stat(seal_state *S)
+{
+    struct stat st, to;
+    char buf[96], kind = 'f';
+    const char *path;
+    int link;
+
+    seal_checkargc(S, 1);
+    path = seal_checkstring(S, 0);
+    if (lstat(path, &st) != 0) {
+        seal_pushnull(S);
+        return;
+    }
+    link = S_ISLNK(st.st_mode);
+    if (link && stat(path, &to) == 0)
+        st = to;
+    if (S_ISDIR(st.st_mode))
+        kind = 'd';
+    else if (!S_ISREG(st.st_mode))
+        kind = 'o';
+    snprintf(buf, sizeof(buf), "%c%s %lld %lld %o", kind, link ? "@" : "",
+             (long long)st.st_size, (long long)st.st_mtime, (unsigned)(st.st_mode & 07777));
+    seal_pushstring(S, buf);
+}
+
 static void termio_kill(seal_state *S)
 {
     seal_checkargc(S, 2);
@@ -252,6 +278,7 @@ static const seal_reg termiolib[] = {
     { "char",    termio_char },
     { "dir",     termio_dir },
     { "text",    termio_text },
+    { "stat",    termio_stat },
     { "kill",    termio_kill },
     { NULL, NULL }
 };
