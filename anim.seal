@@ -1,0 +1,31 @@
+$Ease = {}
+
+Ease.linear = define(t)
+    return t
+
+Ease.quad = define(t)
+    return t * (2 - t)
+
+Ease.cubic = define(t)
+    u = 1 - t
+    return 1 - u * u * u
+
+Ease.back = define(t)
+    u = t - 1
+    return 1 + u * u * (2.70158 * u + 1.70158)
+
+Ease.elastic = define(t)
+    if t <= 0 or t >= 1 then return t
+    return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * 2.0944) + 1
+
+Ease.bounce = define(t)
+    k = 7.5625
+    if t < 1 / 2.75 then return k * t * t
+    if t < 2 / 2.75
+        t -= 1.5 / 2.75
+        return k * t * t + 0.75
+    if t < 2.5 / 2.75
+        t -= 2.25 / 2.75
+        return k * t * t + 0.9375
+    t -= 2.625 / 2.75
+    return k * t * t + 0.984375
