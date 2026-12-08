@@ -191,6 +191,23 @@ In sealedit Ctrl+F opens the search, Enter and the arrows move between matches, 
   <img src="docs/find.gif" alt="finding in sealedit" width="560">
 </p>
 
+A `Palette` is a list of commands you filter by typing. Letters only have to come in order,
+so `gte` finds "go to end"; word starts and letters next to each other rank higher. Enter picks one.
+
+```
+pal = Palette.new([{ name = "save", keys = "ctrl+s", run = save }])
+pal->show()
+if pal->key(Tui.readkey()) and pal.chosen != null then pal.chosen.run()
+```
+
+`Toasts` are short notes that slide in from the right and leave by themselves:
+`toasts->push("saved", "green")`, then `toasts->draw(x, y, w, h)` every frame.
+In sealedit Ctrl+P opens the palette, which also switches between four color themes.
+
+<p align="center">
+  <img src="docs/palette.gif" alt="command palette in sealedit" width="560">
+</p>
+
 ## Mouse
 
 ```
