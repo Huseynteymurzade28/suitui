@@ -31,3 +31,150 @@ Fuzzy.filter = define(query, texts)
         at = Fuzzy.match(query, texts[i])
         if at != null then out->push({ index = i, at = at, score = Fuzzy.score(at, texts[i]) })
     return Tui.sort(out, Fuzzy.rank)
+
+$Palette = {}
+
+Palette.filter = define(self)
+    names = []
+    for c in self.commands
+        names->push(c.name)
+    self.found = Fuzzy.filter(self.input.text, names)
+    self.selected = 0
+    self.top = 0
+
+Palette.show = define(self)
+    self.open = true
+    self.chosen = null
+    self.shown = 0
+    self.input->set("")
+    self->filter()
+
+Palette.pen = define(self, fg, bg)
+    Tui.reset()
+    Tui.fg(fg)
+    Tui.bg(bg)
+
+Palette.row = define(self, x, y, w, at)
+    m = self.found[at]
+    c = self.commands[m.index]
+    bg = self.bg
+    if at == self.selected then bg = self.selbg
+    self->pen(self.fg, bg)
+    Tui.move(x, y)
+    Tui.write(Tui.repeat(" ", w))
+    keys = c.keys
+    room = w - 4 - Utf8.width(keys)
+    if keys != "" then room -= 2
+    Tui.move(x + 1, y)
+    if at == self.selected
+        self->pen(self.accent, bg)
+        Tui.write("▌")
+    else
+        Tui.write(" ")
+    lit = 0
+    chars = Utf8.split(c.name)
+    for i in chars->len()
+        room -= Utf8.cell(chars[i])
+        if room < 0 then stop
+        self->pen(self.fg, bg)
+        if lit < m.at->len() and m.at[lit] == i
+            Tui.fg(self.accent)
+            Tui.attr("bold")
+            lit += 1
+        Tui.write(chars[i])
+    if keys != ""
+        self->pen(self.dim, bg)
+        Tui.move(x + w - 2 - Utf8.width(keys), y)
+        Tui.write(keys)
+
+Palette.draw = define(self, x, y, w, h)
+    if not self.open or w < 10 or h < 5 then return null
+    n = self.found->len()
+    want = n
+    if want > self.rows then want = self.rows
+    if want > h - 4 then want = h - 4
+    if want < 1 then want = 1
+    if self.shown < want then self.shown += (want - self.shown + 1) / 2
+    if self.shown > want then self.shown = want
+    rows = self.shown
+    if self.selected < self.top then self.top = self.selected
+    if self.selected >= self.top + rows then self.top = self.selected - rows + 1
+    self.area = [x + 1, y + 3, w - 2, rows]
+    self->pen(self.accent, self.bg)
+    Tui.blank(x, y, w, rows + 4)
+    edges = Tui.edges
+    Tui.border("rounded")
+    Tui.box(x, y, w, rows + 4, self.title)
+    Tui.move(x, y + 2)
+    Tui.write("├" + Tui.repeat("─", w - 2) + "┤")
+    count = " " + string(n) + "/" + string(self.commands->len()) + " "
+    Tui.move(x + w - 2 - Utf8.width(count), y + rows + 3)
+    self->pen(self.dim, self.bg)
+    Tui.write(count)
+    Tui.edges = edges
+    Tui.move(x + 2, y + 1)
+    self->pen(self.accent, self.bg)
+    Tui.attr("bold")
+    Tui.write("›")
+    self.input.fg = self.fg
+    self.input.bg = self.bg
+    self.input->draw(x + 4, y + 1, w - 6, 1)
+    if n == 0
+        self->pen(self.dim, self.bg)
+        Tui.move(x + 3, y + 3)
+        Tui.write(Utf8.fit("no command matches", w - 5))
+    for i in rows
+        if self.top + i >= n then stop
+        self->row(x + 1, y + 3 + i, w - 2, self.top + i)
+    Tui.reset()
+
+Palette.pick = define(self)
+    if self.found->len() == 0 then return false
+    self.chosen = self.commands[self.found[self.selected].index]
+    self.open = false
+    return true
+
+Palette.key = define(self, key)
+    if not self.open or key == null then return false
+    n = self.found->len()
+    at = self.selected
+    if Key.ismouse(key)
+        if key == "wheelup" then at -= 1
+        if key == "wheeldown" then at += 1
+        if key == "click" and Tui.hit(self)
+            self.selected = self.top + Key.mouse.y - self.area[1]
+            if self.selected < n then return self->pick()
+            self.selected = at
+            return false
+    else if key == "esc"
+        self.open = false
+        return true
+    else if key == "enter"
+        return self->pick()
+    else if key == "up" or key == "ctrl+k"
+        at -= 1
+    else if key == "down" or key == "ctrl+j"
+        at += 1
+    else if key == "pgup"
+        at -= self.rows
+    else if key == "pgdown"
+        at += self.rows
+    else
+        text = self.input.text
+        moved = self.input->key(key)
+        if self.input.text != text then self->filter()
+        return moved
+    if at >= n then at = n - 1
+    if at < 0 then at = 0
+    moved = at != self.selected
+    self.selected = at
+    return moved
+
+Palette.new = define(commands)
+    return {
+        commands = commands, input = TextInput.new("type a command"), found = [], selected = 0, top = 0,
+        open = false, chosen = null, rows = 8, shown = 0, area = [0, 0, 0, 0], title = "commands",
+        fg = "#fcfcfa", bg = "#221f22", selbg = "#3a363b", dim = "#727072", accent = "#ff6188",
+        draw = Palette.draw, key = Palette.key, show = Palette.show, filter = Palette.filter,
+        pick = Palette.pick, pen = Palette.pen, row = Palette.row,
+    }
