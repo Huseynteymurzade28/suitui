@@ -346,6 +346,21 @@ make top
   <img src="docs/tree.gif" alt="sealtop tree view" width="560">
 </p>
 
+## sealfm
+
+A two pane file manager. Folders come first, every file gets an icon and a color by its kind,
+the bottom line shows the mode, size and date of what is selected. Enter or right goes into a folder,
+Backspace or left goes back up with the folder you came from still selected, Tab switches pane,
+`.` shows hidden files, `~` goes home.
+
+```
+make fm
+```
+
+<p align="center">
+  <img src="docs/sealfm.gif" alt="sealfm" width="560">
+</p>
+
 ## How it's built
 
 Everything is Seal except `termio.so`, a small C module for what Seal can't do on its own yet:
