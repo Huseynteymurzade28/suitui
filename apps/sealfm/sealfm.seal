@@ -1,0 +1,242 @@
+include "../../tui"
+include "fs"
+
+$TEXT = [216, 222, 233]
+$DIM = [92, 99, 112]
+$BLUE = [122, 162, 247]
+$PINK = [255, 117, 160]
+$GREEN = [158, 206, 106]
+$YELLOW = [224, 175, 104]
+$PURPLE = [187, 154, 247]
+$CYAN = [125, 207, 255]
+$FRAME = [59, 66, 82]
+$BAR = [30, 32, 40]
+
+$HOME = System.getenv("HOME")
+$S = { at = 0, hidden = false }
+
+$ICONS = {
+    seal = "🦭", md = "📝", txt = "📝", c = "🔧", h = "🔧", so = "📦", o = "📦", gz = "📦", zip = "📦", tar = "📦",
+    png = "🎨", gif = "🎨", jpg = "🎨", svg = "🎨", py = "🐍", sh = "🐚", json = "📋", toml = "📋", yml = "📋",
+}
+$COLORS = {
+    seal = PINK, md = YELLOW, txt = TEXT, png = PURPLE, gif = PURPLE, jpg = PURPLE, svg = PURPLE,
+    so = CYAN, o = CYAN, gz = CYAN, zip = CYAN, tar = CYAN,
+}
+
+define $ext(name)
+    parts = name->split(".")
+    if parts->len() < 2 or (name->startwith(".") and parts->len() < 3) then return ""
+    return parts[parts->len() - 1]->lower()
+
+define $icon(e)
+    if e.dir then return "📁"
+    x = ext(e.name)
+    if Map.has(ICONS, x) then return ICONS[x]
+    if e.name == "Makefile" then return "🔧"
+    return "📄"
+
+define $tint(e)
+    if e.dir then return BLUE
+    if e.other then return YELLOW
+    x = ext(e.name)
+    if Map.has(COLORS, x) then return COLORS[x]
+    if e.mode->sub(0, 1) == "7" or e.mode->sub(0, 1) == "5" then return GREEN
+    return TEXT
+
+define $perm(mode)
+    out = ""
+    for ch in mode->sub(mode->len() - 3)
+        n = integer(ch)
+        for k in 3
+            if ((n >> (2 - k)) & 1) == 1
+                out += "rwx"->sub(k, k + 1)
+            else
+                out += "-"
+    return out
+
+define $short(path)
+    if HOME != null and path->startwith(HOME) then return "~" + path->sub(HOME->len())
+    return path
+
+define $paint(self, at, c)
+    if c != 0 then return null
+    e = self.entries[at]
+    mine = at != self.selected
+    Tui.write(icon(e) + " ")
+    if not mine then return 3
+    Tui.fg(tint(e))
+    if e.dir then Tui.attr("bold")
+    if e.hidden then Tui.fg(DIM)
+    return 3
+
+define $pane(path)
+    t = Table.new([["name", "fill", "left"], ["size", 6, "right"], ["modified", 10, "right"]])
+    t.headbg = BAR
+    t.headfg = DIM
+    t.hi = BLUE
+    t.lo = FRAME
+    t.fg = TEXT
+    t.paint = paint
+    t.path = path
+    t.entries = []
+    box = Box.new("", t)
+    box.pad = 0
+    box.fg = FRAME
+    return { path = path, table = t, box = box, note = "" }
+
+define $load(p, pick)
+    items = Fs.list(p.path, S.hidden)
+    p.note = ""
+    if items == null
+        items = []
+        p.note = "can't open this folder"
+    t = p.table
+    t.entries = items
+    t.items = []
+    t.selected = 0
+    for i in items->len()
+        e = items[i]
+        size = Fs.size(e.size)
+        if e.dir then size = ""
+        name = e.name
+        if e.dir then name += "/"
+        if e.link then name += " ⤷"
+        t.items->push([name, size, Fs.age(e.time)])
+        if e.name == pick then t.selected = i
+
+$PANES = [pane(System.getcwd()), pane(HOME)]
+if Args->len() > 1 then PANES[0].path = Args[1]
+
+define $current()
+    return PANES[S.at]
+
+define $go(path, pick)
+    p = current()
+    p.path = path
+    load(p, pick)
+
+define $open()
+    p = current()
+    if p.table.entries->len() == 0 then return null
+    e = p.table.entries[p.table.selected]
+    if e.dir then go(Fs.join(p.path, e.name), "")
+
+define $back()
+    p = current()
+    if p.path == "/" then return null
+    go(Fs.up(p.path), Fs.name(p.path))
+
+define $header()
+    Tui.reset()
+    Tui.bg(BAR)
+    Tui.blank(0, 0, Tui.w, 1)
+    Tui.move(1, 0)
+    Tui.fg(PINK)
+    Tui.attr("bold")
+    Tui.write("🦭 sealfm")
+    Tui.reset()
+    Tui.bg(BAR)
+    Tui.fg(DIM)
+    Tui.write("  ")
+    path = short(current().path)
+    parts = []
+    if path->startwith("/") then parts->push("/")
+    for part in path->split("/")
+        parts->push(part)
+    for i in parts->len()
+        Tui.fg(TEXT)
+        if i == parts->len() - 1
+            Tui.fg(BLUE)
+            Tui.attr("bold")
+        Tui.write(parts[i])
+        Tui.reset()
+        Tui.bg(BAR)
+        Tui.fg(DIM)
+        if i < parts->len() - 1 and parts[i] != "/" then Tui.write(" › ")
+
+define $count(n, what)
+    if n == 1 then return "1 " + what
+    return string(n) + " " + what + "s"
+
+define $footer()
+    y = Tui.h - 1
+    Tui.reset()
+    Tui.bg(BAR)
+    Tui.blank(0, y, Tui.w, 1)
+    p = current()
+    t = p.table
+    Tui.move(1, y)
+    if t.entries->len() == 0
+        Tui.fg(DIM)
+        Tui.write(p.note)
+        if p.note == "" then Tui.write("empty")
+    else
+        e = t.entries[t.selected]
+        Tui.fg(GREEN)
+        kind = "-"
+        if e.dir then kind = "d"
+        Tui.write(kind + perm(e.mode))
+        Tui.fg(TEXT)
+        if not e.dir then Tui.write("  " + Fs.size(e.size))
+        Tui.fg(DIM)
+        Tui.write("  " + System.date("%Y-%m-%d %H:%M", e.time))
+        dirs = 0
+        for f in t.entries
+            if f.dir then dirs += 1
+        Tui.write("   " + count(dirs, "folder") + ", " + count(t.entries->len() - dirs, "file"))
+    hint = "enter open  ⌫ up  tab pane  . hidden  q quit"
+    if Tui.x + Utf8.width(hint) + 3 > Tui.w then return Tui.reset()
+    Tui.move(Tui.w - Utf8.width(hint) - 1, y)
+    Tui.fg(DIM)
+    Tui.write(hint)
+    Tui.reset()
+
+define $scene()
+    Tui.clear()
+    header()
+    half = Tui.w / 2
+    for i in 2
+        p = PANES[i]
+        mine = i == S.at
+        p.table.focused = mine
+        p.box.title = Fs.name(p.path)
+        goal = FRAME
+        if mine then goal = BLUE
+        p.box.fg = Color.toward(p.box.fg, goal, 3)
+        p.box->draw(i * half, 1, half + i * (Tui.w % 2), Tui.h - 2)
+    footer()
+
+define $click(key)
+    for i in 2
+        if Tui.hit(PANES[i].table) or Tui.hit({ area = PANES[i].table.head })
+            S.at = i
+            PANES[i].table->key(key)
+            return null
+
+for p in PANES
+    load(p, "")
+Tui.init()
+Tui.track("click")
+key = ""
+while key != "q" and key != "ctrl+q"
+    scene()
+    key = Tui.pollkey(33)
+    if key == null then skip
+    t = current().table
+    if key == "tab" then S.at = 1 - S.at
+    if key == "enter" or key == "right" or key == "l" then open()
+    if key == "backspace" or key == "left" or key == "h" then back()
+    if key == "~" then go(HOME, "")
+    if key == "."
+        S.hidden = not S.hidden
+        for p in PANES
+            sel = ""
+            if p.table.entries->len() > 0 then sel = p.table.entries[p.table.selected].name
+            load(p, sel)
+    if key == "click" or key->index("wheel") >= 0
+        click(key)
+    else
+        t->key(key)
+Tui.track("off")
+Tui.quit()
