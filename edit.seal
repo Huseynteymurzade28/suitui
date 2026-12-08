@@ -107,9 +107,11 @@ TextArea.draw = define(self, x, y, w, h)
             if lit[l] == c then cellbg = self.findbg
             if c >= from and c < to then cellbg = self.selbg
             cursor = row == self.row and c == self.col and self.focused
-            if cursor or fg + string(cellbg) != last
+            pen = Color.sgr(fg, 30)
+            if cellbg != null then pen += ";" + Color.sgr(cellbg, 40)
+            if cursor or pen != last
                 self->pen(fg, cellbg, cursor)
-                last = fg + string(cellbg)
+                last = pen
                 if cursor then last = ""
             Tui.write(ch)
             col += cell
