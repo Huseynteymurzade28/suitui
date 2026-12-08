@@ -178,3 +178,53 @@ Palette.new = define(commands)
         draw = Palette.draw, key = Palette.key, show = Palette.show, filter = Palette.filter,
         pick = Palette.pick, pen = Palette.pen, row = Palette.row,
     }
+
+$Toasts = {}
+
+Toasts.push = define(self, text, color)
+    self.items->push({ text = text, color = color, age = 0, y = -1 })
+
+Toasts.slide = define(self, t, w)
+    out = self.life - t.age
+    if t.age < self.ease then out = t.age
+    if out >= self.ease then return 0
+    left = self.ease - out
+    return w * left * left / (self.ease * self.ease)
+
+Toasts.draw = define(self, x, y, w, h)
+    keep = []
+    for t in self.items
+        t.age += 1
+        if t.age < self.life then keep->push(t)
+    self.items = keep
+    bottom = y + h
+    n = keep->len()
+    for k in n
+        t = keep[n - 1 - k]
+        want = bottom - 3 * (k + 1)
+        if t.y < 0 then t.y = want
+        if t.y != want then t.y += (want - t.y - 1) / 2
+        if t.y < y then stop
+        tw = Utf8.width(t.text) + 6
+        if tw > self.width then tw = self.width
+        if tw > w then tw = w
+        tx = x + w - tw + self->slide(t, tw)
+        Tui.reset()
+        Tui.bg(self.bg)
+        Tui.fg(t.color)
+        Tui.blank(tx, t.y, tw, 3)
+        Tui.box(tx, t.y, tw, 3, null)
+        Tui.move(tx + 2, t.y + 1)
+        Tui.write("●")
+        Tui.fg(self.fg)
+        Tui.write(" " + Utf8.fit(t.text, tw - 6))
+    Tui.reset()
+
+Toasts.busy = define(self)
+    return self.items->len() > 0
+
+Toasts.new = define()
+    return {
+        items = [], life = 70, ease = 8, width = 36, fg = "#fcfcfa", bg = "#221f22",
+        push = Toasts.push, draw = Toasts.draw, slide = Toasts.slide, busy = Toasts.busy,
+    }
