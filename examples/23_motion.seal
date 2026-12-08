@@ -1,0 +1,169 @@
+include "../tui"
+
+$DIM = "#3b3f4c"
+$TEXT = "#d8dee9"
+$FRAMES = 40
+$HOLD = 30
+
+define $card(name, ease, hue)
+    return { name = name, ease = ease, color = Color.hue(hue), tween = Tween.new(0, 1, FRAMES, ease), dots = null }
+
+$CARDS = [
+    card("linear", Ease.linear, 200),
+    card("quad", Ease.quad, 160),
+    card("cubic", Ease.cubic, 100),
+    card("back", Ease.back, 40),
+    card("elastic", Ease.elastic, 330),
+    card("bounce", Ease.bounce, 280),
+]
+
+define $spring(name, stiff, damp, hue)
+    return { name = name, spring = Spring.new(0, stiff, damp), color = Color.hue(hue) }
+
+$SPRINGS = [
+    spring("stiff", 0.3, 0.6, 180),
+    spring("soft", 0.06, 0.8, 50),
+    spring("wobbly", 0.15, 0.88, 320),
+]
+
+$S = { tick = 0, target = 0.0, stops = [0.1, 0.9, 0.35, 0.75, 0.0, 1.0, 0.5], at = 0, area = [0, 0, 0, 0] }
+
+define $mix(a, k)
+    return [integer(a[0] * k), integer(a[1] * k), integer(a[2] * k)]
+
+define $curve(c, w, h)
+    if c.dots == null or c.dots.w != w * 2 or c.dots.h != h * 4 then c.dots = Dots.new(w * 2, h * 4)
+    d = c.dots
+    d->clear()
+    top = h * 4 - 1
+    low = -0.25
+    high = 1.35
+    done = c.tween.at * 1.0 / FRAMES
+    py = null
+    for x in d.w
+        t = x * 1.0 / (d.w - 1)
+        y = integer(top - (c.ease(t) - low) * top / (high - low))
+        color = DIM
+        if t <= done then color = mix(c.color, 0.35 + 0.65 * t)
+        if py == null then py = y
+        d->line(x - 1, py, x, y, color)
+        d->line(x - 1, py + 1, x, y + 1, color)
+        py = y
+    hx = integer(done * (d.w - 1))
+    hy = integer(top - (c.tween.value - low) * top / (high - low))
+    for dy in 2
+        for dx in 2
+            d->set(hx + dx, hy + dy, [255, 255, 255])
+
+define $drawcard(c, x, y, w, h)
+    Tui.reset()
+    Tui.fg(mix(c.color, 0.6))
+    Tui.box(x, y, w, h, null)
+    Tui.move(x + 2, y)
+    Tui.fg(c.color)
+    Tui.attr("bold")
+    Tui.write(" " + c.name + " ")
+    curve(c, w - 4, h - 4)
+    c.dots->draw(x + 2, y + 1, w - 4, h - 4)
+    Tui.reset()
+    Tui.fg(DIM)
+    track = w - 6
+    Tui.move(x + 2, y + h - 2)
+    Tui.write(Tui.repeat("·", track + 2))
+    at = integer(Math.round(c.tween.value * track))
+    if at < 0 then at = 0
+    if at > track then at = track
+    Tui.move(x + 2 + at, y + h - 2)
+    Tui.write("🦭")
+
+define $drawsprings(x, y, w, h)
+    Tui.reset()
+    Tui.fg(DIM)
+    Tui.box(x, y, w, h, null)
+    Tui.move(x + 2, y)
+    Tui.fg(TEXT)
+    Tui.attr("bold")
+    Tui.write(" springs ")
+    left = x + 11
+    track = w - 15
+    S.area = [left, y + 1, track + 1, h - 2]
+    goal = left + integer(Math.round(S.target * track))
+    for i in SPRINGS->len()
+        s = SPRINGS[i]
+        row = y + 1 + i
+        Tui.reset()
+        Tui.fg(s.color)
+        Tui.move(x + 2, row)
+        Tui.write(s.name)
+        Tui.fg(DIM)
+        Tui.move(left, row)
+        Tui.write(Tui.repeat("─", track + 1))
+        Tui.fg([255, 255, 255])
+        Tui.move(goal, row)
+        Tui.write("┼")
+        at = left + integer(Math.round(s.spring.value * track))
+        if at < left - 1 then at = left - 1
+        if at > left + track + 1 then at = left + track + 1
+        Tui.fg(s.color)
+        Tui.attr("bold")
+        Tui.move(at, row)
+        Tui.write("●")
+    Tui.reset()
+
+define $scene()
+    Tui.clear()
+    Tui.reset()
+    Tui.move(1, 0)
+    Tui.fg("#ff6188")
+    Tui.attr("bold")
+    Tui.write("🦭 motion")
+    Tui.reset()
+    Tui.fg(DIM)
+    hint = "space replay   ←→ or click move the springs   q quit"
+    Tui.move(Tui.w - Utf8.width(hint) - 1, 0)
+    Tui.write(hint)
+    springs = SPRINGS->len() + 2
+    cw = Tui.w / 3
+    ch = (Tui.h - 1 - springs) / 2
+    for i in CARDS->len()
+        drawcard(CARDS[i], i % 3 * cw, 1 + i / 3 * ch, cw, ch)
+    drawsprings(0, 1 + 2 * ch, Tui.w, springs)
+
+define $replay()
+    S.tick = 0
+    for c in CARDS
+        c.tween.value = 0
+        c.tween->go(1)
+
+define $aim(v)
+    if v < 0 then v = 0.0
+    if v > 1 then v = 1.0
+    S.target = v
+    for s in SPRINGS
+        s.spring.target = v
+
+define $step()
+    S.tick += 1
+    if S.tick > FRAMES + HOLD then replay()
+    for c in CARDS
+        c.tween->step()
+    if S.tick % 45 == 0
+        S.at = (S.at + 1) % S.stops->len()
+        aim(S.stops[S.at])
+    for s in SPRINGS
+        s.spring->step()
+
+Tui.init()
+Tui.track("click")
+aim(S.stops[0])
+key = ""
+while key != "q" and key != "esc"
+    step()
+    scene()
+    key = Tui.pollkey(33)
+    if key == "space" then replay()
+    if key == "left" then aim(S.target - 0.1)
+    if key == "right" then aim(S.target + 0.1)
+    if key == "click" and Tui.hit(S) then aim((Key.mouse.x - S.area[0]) * 1.0 / (S.area[2] - 1))
+Tui.track("off")
+Tui.quit()
