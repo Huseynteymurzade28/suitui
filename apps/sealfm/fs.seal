@@ -1,0 +1,62 @@
+include "system"
+
+$Fs = {}
+
+Fs.join = define(dir, name)
+    if dir->endwith("/") then return dir + name
+    return dir + "/" + name
+
+Fs.up = define(path)
+    parts = path->split("/")
+    if parts->len() <= 1 then return "/"
+    out = ""
+    for i in parts->len() - 1
+        out += "/" + parts[i]
+    return out
+
+Fs.name = define(path)
+    parts = path->split("/")
+    if parts->len() == 0 then return "/"
+    return parts[parts->len() - 1]
+
+Fs.entry = define(dir, name)
+    st = TermIO.stat(Fs.join(dir, name))
+    if st == null then return null
+    f = st->split(" ")
+    kind = f[0]->sub(0, 1)
+    return {
+        name = name, dir = kind == "d", other = kind == "o", link = f[0]->len() > 1,
+        size = integer(f[1]), time = integer(f[2]), mode = f[3], hidden = name->startwith("."),
+    }
+
+Fs.order = define(e)
+    if e.dir then return "0" + e.name->lower()
+    return "1" + e.name->lower()
+
+Fs.list = define(dir, hidden)
+    raw = TermIO.dir(dir)
+    if raw == null then return null
+    out = []
+    for name in raw->split("/")
+        e = Fs.entry(dir, name)
+        if e != null and (hidden or not e.hidden) then out->push(e)
+    return Tui.sort(out, Fs.order)
+
+Fs.size = define(n)
+    units = ["B", "K", "M", "G", "T"]
+    u = 0
+    tenths = n * 10
+    while tenths >= 10240 and u < 4
+        tenths = tenths / 1024
+        u += 1
+    if u == 0 then return string(n) + "B"
+    if tenths >= 100 then return string(tenths / 10) + units[u]
+    return string(tenths / 10) + "." + string(tenths % 10) + units[u]
+
+Fs.age = define(t)
+    d = System.time() - t
+    if d < 60 then return "now"
+    if d < 3600 then return string(d / 60) + "m ago"
+    if d < 86400 then return string(d / 3600) + "h ago"
+    if d < 86400 * 30 then return string(d / 86400) + "d ago"
+    return System.date("%Y-%m-%d", t)
