@@ -49,3 +49,17 @@ for k in ["z", "z"]
     p->key(k)
 dump(p)
 print(p->key("enter"), p->key("esc"), p.open)
+
+Tui.resize(20, 7)
+t = Toasts.new()
+t.life = 12
+t.ease = 3
+t->push("saved", "green")
+t->push("a long note that is cut", "red")
+for i in 12
+    t->draw(0, 0, Tui.w, Tui.h)
+    if i == 0 or i == 2 or i == 10
+        print(i, t.items->len())
+        dump(Label.new(""))
+    Tui.clear()
+print(t->busy())
