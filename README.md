@@ -232,6 +232,29 @@ focus = Focus.new([list, input, save])
   <img src="docs/canvas.gif" alt="canvas example" width="560">
 </p>
 
+## Motion
+
+`Ease` has six curves: `linear`, `quad`, `cubic`, `back`, `elastic` and `bounce`, each takes 0 to 1 and gives back how far along to be.
+A `Tween` goes from one value to another in so many frames, `go` sends it somewhere new from wherever it is now.
+A `Spring` follows its `target` and overshoots a little, more or less depending on `stiff` and `damp`.
+
+```
+slide = Tween.new(0, 30, 20, Ease.back)
+while not slide->done()
+    x = integer(slide->step())
+
+ball = Spring.new(0, 0.15, 0.85)
+ball.target = 40
+ball->step()
+```
+
+There is no clock in milliseconds, so everything counts frames: call `step` once each time you draw.
+The palette and the toasts move this way. `make run EX=23` shows them all.
+
+<p align="center">
+  <img src="docs/motion.gif" alt="easing curves and springs" width="560">
+</p>
+
 ## Pixels
 
 `Pixels` is a grid of colors, two per cell: the top one is drawn with `▀`, the bottom one is its background.
