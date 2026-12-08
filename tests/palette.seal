@@ -1,0 +1,19 @@
+include "../tui"
+
+$COMMANDS = ["save", "save as", "find", "undo", "redo", "go to top", "go to end", "theme: kelp", "theme: dusk", "select all"]
+
+define $show(q)
+    out = q + " ->"
+    for m in Fuzzy.filter(q, COMMANDS)
+        out += " " + COMMANDS[m.index] + "(" + string(m.score) + ")"
+    print(out)
+
+show("")
+show("s")
+show("sa")
+show("gt")
+show("te")
+show("thd")
+show("TOP")
+show("zz")
+print(Fuzzy.match("ab", "xaxb"), Fuzzy.match("b", "日本b"))
