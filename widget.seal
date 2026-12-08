@@ -78,7 +78,7 @@ ListView.base = define(self, at)
     if at == self.selected
         Tui.fg("black")
         Tui.bg(self.hi)
-        if not self.focused then Tui.bg("bright_black")
+        if not self.focused then Tui.bg(self.lo)
 
 ListView.wheel = define(self, step)
     top = self.top + step
@@ -130,7 +130,7 @@ ListView.key = define(self, key)
 ListView.new = define(items)
     return {
         items = items, selected = 0, top = 0, page = 1, area = [0, 0, 0, 0], grab = false,
-        fg = "default", hi = "cyan", focused = true, paint = null,
+        fg = "default", hi = "cyan", lo = "bright_black", focused = true, paint = null,
         draw = ListView.draw, base = ListView.base, key = ListView.key, mouse = ListView.mouse, wheel = ListView.wheel,
     }
 
