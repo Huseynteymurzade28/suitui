@@ -40,6 +40,7 @@ test: all
 	$(SEAL) tests/syntax.seal | diff -u tests/syntax.expected -
 	$(SEAL) tests/palette.seal | diff -u tests/palette.expected -
 	$(SEAL) tests/color.seal | diff -u tests/color.expected -
+	$(SEAL) tests/anim.seal | diff -u tests/anim.expected -
 	@echo ok
 
 clean:

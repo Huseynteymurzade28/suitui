@@ -1,0 +1,14 @@
+include "../tui"
+
+define $show(name, ease)
+    out = name
+    for i in 11
+        out += " " + string(integer(Math.round(ease(i / 10.0) * 100)))
+    print(out)
+
+show("linear", Ease.linear)
+show("quad", Ease.quad)
+show("cubic", Ease.cubic)
+show("back", Ease.back)
+show("elastic", Ease.elastic)
+show("bounce", Ease.bounce)
