@@ -3,9 +3,9 @@ include "math"
 
 $COLORS = ["#ff8fab", "#ffb703", "#ffe66d", "#95d5b2", "#8ecae6", "#4d96ff", "#b388eb", "#f8f9fa"]
 
-$Palette = {}
+$Swatches = {}
 
-Palette.draw = define(self, x, y, w, h)
+Swatches.draw = define(self, x, y, w, h)
     self.area = [x, y, w, h]
     for i in COLORS->len()
         Tui.reset()
@@ -17,7 +17,7 @@ Palette.draw = define(self, x, y, w, h)
         Tui.write(mark)
     Tui.reset()
 
-Palette.key = define(self, key)
+Swatches.key = define(self, key)
     at = self.at
     if key == "click"
         cx = (Key.mouse.x - self.area[0]) / 4
@@ -31,7 +31,7 @@ Palette.key = define(self, key)
     self.at = at
     return moved
 
-$PALETTE = { at = 4, area = [0, 0, 0, 0], focused = false, draw = Palette.draw, key = Palette.key }
+$PALETTE = { at = 4, area = [0, 0, 0, 0], focused = false, draw = Swatches.draw, key = Swatches.key }
 
 $Canvas = {}
 
