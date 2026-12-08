@@ -29,3 +29,42 @@ Ease.bounce = define(t)
         return k * t * t + 0.9375
     t -= 2.625 / 2.75
     return k * t * t + 0.984375
+
+$Tween = {}
+
+Tween.step = define(self)
+    if self.at < self.frames then self.at += 1
+    t = self.at * 1.0 / self.frames
+    self.value = self.from + (self.to - self.from) * self.ease(t)
+    return self.value
+
+Tween.go = define(self, to)
+    self.from = self.value
+    self.to = to
+    self.at = 0
+
+Tween.done = define(self)
+    return self.at >= self.frames
+
+Tween.new = define(from, to, frames, ease)
+    if frames < 1 then frames = 1
+    return {
+        from = from, to = to, frames = frames, at = 0, ease = ease, value = from,
+        step = Tween.step, go = Tween.go, done = Tween.done,
+    }
+
+$Spring = {}
+
+Spring.step = define(self)
+    self.speed = (self.speed + (self.target - self.value) * self.stiff) * self.damp
+    self.value += self.speed
+    if self->done()
+        self.value = self.target
+        self.speed = 0.0
+    return self.value
+
+Spring.done = define(self)
+    return Math.abs(self.target - self.value) < 0.01 and Math.abs(self.speed) < 0.01
+
+Spring.new = define(value, stiff, damp)
+    return { value = value, target = value, speed = 0.0, stiff = stiff, damp = damp, step = Spring.step, done = Spring.done }
