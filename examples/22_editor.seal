@@ -10,7 +10,8 @@ $PINK = "#ff6188"
 $GREEN = "#a9dc76"
 $GREY = "#727072"
 
-$S = { note = "", ticks = 0, finding = false, from = [0, 0] }
+$S = { finding = false, from = [0, 0], quit = false }
+$TOASTS = Toasts.new()
 
 $FIND = TextInput.new("find")
 FIND.bg = "#2d2a2e"
@@ -32,14 +33,11 @@ define $load()
 
 define $save()
     f = IO.open(PATH, "w")
-    if f == null
-        S.note = "can't write " + PATH
-        return null
+    if f == null then return TOASTS->push("can't write " + PATH, PINK)
     f->write(EDIT->text() + "\n")
     f->close()
     EDIT.modified = false
-    S.note = "saved " + string(EDIT.lines->len()) + " lines"
-    S.ticks = 20
+    TOASTS->push("saved " + string(EDIT.lines->len()) + " lines", GREEN)
 
 define $bar(y, left, right, fg)
     Tui.reset()
@@ -74,12 +72,16 @@ define $draw()
     left = "ln " + string(EDIT.row + 1) + ", col " + string(EDIT->x() + 1)
     picked = Utf8.split(EDIT->selected())->len()
     if picked > 0 then left += "   " + string(picked) + " selected"
-    fg = GREY
-    if S.ticks > 0
-        left = S.note
-        fg = GREEN
-    if S.finding then return findbar()
-    bar(Tui.h - 1, left, "ctrl+f find   ctrl+z undo   ctrl+s save", fg)
+    if S.finding
+        findbar()
+    else
+        bar(Tui.h - 1, left, "ctrl+p commands   ctrl+f find   ctrl+s save", GREY)
+    if PAL.open
+        Tui.shade("#4a474b")
+        w = Tui.w - 4
+        if w > 56 then w = 56
+        PAL->draw((Tui.w - w) / 2, 2, w, Tui.h - 4)
+    TOASTS->draw(0, 1, Tui.w - 1, Tui.h - 2)
 
 define $findbar()
     f = EDIT->found()
@@ -119,23 +121,84 @@ define $start()
     EDIT.focused = false
     FIND->set(EDIT.query)
 
+define $press(key)
+    EDIT->key(key)
+
+define $undo()
+    if not EDIT->key("ctrl+z") then TOASTS->push("nothing to undo", GREY)
+
+define $redo()
+    if not EDIT->key("ctrl+y") then TOASTS->push("nothing to redo", GREY)
+
+define $all()
+    press("ctrl+a")
+
+define $top()
+    press("ctrl+home")
+
+define $bottom()
+    press("ctrl+end")
+
+define $copy()
+    n = Utf8.split(EDIT->selected())->len()
+    if n == 0 then return TOASTS->push("nothing selected", GREY)
+    TOASTS->push("copied " + string(n) + " chars", GREEN)
+
+define $copyline()
+    TextArea.clip = EDIT.lines[EDIT.row] + "\n"
+    TOASTS->push("copied line " + string(EDIT.row + 1), GREEN)
+
+define $numbers()
+    EDIT.numbers = not EDIT.numbers
+
+define $quit()
+    S.quit = true
+
+define $command(name, keys, run)
+    return { name = name, keys = keys, run = run }
+
+$PAL = Palette.new([
+    command("save", "ctrl+s", save),
+    command("find", "ctrl+f", start),
+    command("undo", "ctrl+z", undo),
+    command("redo", "ctrl+y", redo),
+    command("select all", "ctrl+a", all),
+    command("copy line", "", copyline),
+    command("go to top", "ctrl+home", top),
+    command("go to end", "ctrl+end", bottom),
+    command("toggle line numbers", "", numbers),
+    command("quit", "ctrl+q", quit),
+])
+
+define $palette(key)
+    PAL->key(key)
+    if PAL.open then return null
+    EDIT.focused = true
+    if PAL.chosen != null then PAL.chosen.run()
+
 load()
 Tui.init()
 Tui.track("click")
-while true
+while not S.quit
     draw()
-    key = Tui.pollkey(100)
+    wait = 100
+    if PAL.open or TOASTS->busy() then wait = 33
+    key = Tui.pollkey(wait)
     if key == "ctrl+q" then stop
-    if S.ticks > 0 then S.ticks -= 1
     if key == null then skip
+    if PAL.open
+        palette(key)
+        skip
     if S.finding
         find(key)
         skip
+    if key == "ctrl+p"
+        PAL->show()
+        EDIT.focused = false
+        skip
     if key == "ctrl+f" then start()
     if key == "ctrl+s" then save()
-    if key == "ctrl+c" or key == "ctrl+x"
-        S.note = "copied " + string(Utf8.split(EDIT->selected())->len()) + " chars"
-        if EDIT->range() != null then S.ticks = 15
+    if key == "ctrl+c" or key == "ctrl+x" then copy()
     EDIT->key(key)
 Tui.track("off")
 Tui.quit()
