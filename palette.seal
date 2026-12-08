@@ -45,7 +45,7 @@ Palette.filter = define(self)
 Palette.show = define(self)
     self.open = true
     self.chosen = null
-    self.shown = 0
+    self.grow = Tween.new(0, 0, 6, Ease.cubic)
     self.input->set("")
     self->filter()
 
@@ -94,9 +94,9 @@ Palette.draw = define(self, x, y, w, h)
     if want > self.rows then want = self.rows
     if want > h - 4 then want = h - 4
     if want < 1 then want = 1
-    if self.shown < want then self.shown += (want - self.shown + 1) / 2
-    if self.shown > want then self.shown = want
-    rows = self.shown
+    if self.grow.to != want then self.grow->go(want)
+    rows = integer(Math.round(self.grow->step()))
+    if rows < 1 then rows = 1
     if self.selected < self.top then self.top = self.selected
     if self.selected >= self.top + rows then self.top = self.selected - rows + 1
     self.area = [x + 1, y + 3, w - 2, rows]
@@ -173,7 +173,7 @@ Palette.key = define(self, key)
 Palette.new = define(commands)
     return {
         commands = commands, input = TextInput.new("type a command"), found = [], selected = 0, top = 0,
-        open = false, chosen = null, rows = 8, shown = 0, area = [0, 0, 0, 0], title = "commands",
+        open = false, chosen = null, rows = 8, grow = null, area = [0, 0, 0, 0], title = "commands",
         fg = "#fcfcfa", bg = "#221f22", selbg = "#3a363b", dim = "#727072", accent = "#ff6188",
         draw = Palette.draw, key = Palette.key, show = Palette.show, filter = Palette.filter,
         pick = Palette.pick, pen = Palette.pen, row = Palette.row,
@@ -182,19 +182,15 @@ Palette.new = define(commands)
 $Toasts = {}
 
 Toasts.push = define(self, text, color)
-    self.items->push({ text = text, color = color, age = 0, y = -1 })
-
-Toasts.slide = define(self, t, w)
-    out = self.life - t.age
-    if t.age < self.ease then out = t.age
-    if out >= self.ease then return 0
-    left = self.ease - out
-    return w * left * left / (self.ease * self.ease)
+    self.items->push({ text = text, color = color, age = 0, y = null, x = Tween.new(1, 0, self.ease, Ease.back) })
 
 Toasts.draw = define(self, x, y, w, h)
     keep = []
     for t in self.items
         t.age += 1
+        if t.age == self.life - self.ease
+            t.x.ease = Ease.quad
+            t.x->go(1)
         if t.age < self.life then keep->push(t)
     self.items = keep
     bottom = y + h
@@ -202,19 +198,20 @@ Toasts.draw = define(self, x, y, w, h)
     for k in n
         t = keep[n - 1 - k]
         want = bottom - 3 * (k + 1)
-        if t.y < 0 then t.y = want
-        if t.y != want then t.y += (want - t.y - 1) / 2
-        if t.y < y then stop
+        if t.y == null then t.y = Spring.new(want, 0.35, 0.55)
+        t.y.target = want
+        ty = integer(Math.round(t.y->step()))
+        if ty < y then stop
         tw = Utf8.width(t.text) + 6
         if tw > self.width then tw = self.width
         if tw > w then tw = w
-        tx = x + w - tw + self->slide(t, tw)
+        tx = x + w - tw + integer(Math.round(t.x->step() * (tw + 1)))
         Tui.reset()
         Tui.bg(self.bg)
         Tui.fg(t.color)
-        Tui.blank(tx, t.y, tw, 3)
-        Tui.box(tx, t.y, tw, 3, null)
-        Tui.move(tx + 2, t.y + 1)
+        Tui.blank(tx, ty, tw, 3)
+        Tui.box(tx, ty, tw, 3, null)
+        Tui.move(tx + 2, ty + 1)
         Tui.write("●")
         Tui.fg(self.fg)
         Tui.write(" " + Utf8.fit(t.text, tw - 6))
@@ -225,6 +222,6 @@ Toasts.busy = define(self)
 
 Toasts.new = define()
     return {
-        items = [], life = 70, ease = 8, width = 36, fg = "#fcfcfa", bg = "#221f22",
-        push = Toasts.push, draw = Toasts.draw, slide = Toasts.slide, busy = Toasts.busy,
+        items = [], life = 70, ease = 10, width = 36, fg = "#fcfcfa", bg = "#221f22",
+        push = Toasts.push, draw = Toasts.draw, busy = Toasts.busy,
     }
