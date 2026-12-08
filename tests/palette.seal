@@ -17,3 +17,35 @@ show("thd")
 show("TOP")
 show("zz")
 print(Fuzzy.match("ab", "xaxb"), Fuzzy.match("b", "日本b"))
+
+define $dump(p)
+    p->draw(0, 0, Tui.w, Tui.h)
+    for y in Tui.h
+        out = ""
+        for x in Tui.w
+            ch = Tui.chars[y * Tui.w + x]
+            if ch == " " then ch = "."
+            out += ch
+        print(out)
+    Tui.clear()
+
+define $cmd(name, keys)
+    return { name = name, keys = keys, run = null }
+
+Tui.resize(26, 8)
+p = Palette.new([cmd("save", "ctrl+s"), cmd("find", "ctrl+f"), cmd("go to top", ""), cmd("go to end", ""), cmd("theme: kelp", "")])
+p.rows = 3
+print(p->key("x"))
+p->show()
+dump(p)
+dump(p)
+for k in ["g", "t", "down"]
+    p->key(k)
+dump(p)
+p->key("enter")
+print(p.open, p.chosen.name)
+p->show()
+for k in ["z", "z"]
+    p->key(k)
+dump(p)
+print(p->key("enter"), p->key("esc"), p.open)
